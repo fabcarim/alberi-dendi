@@ -141,6 +141,18 @@ const I18N_DICT = {
         'ach.solved_100.name': '100 puzzle',
         'ach.solved_100.desc': 'Completa 100 puzzle',
 
+        'del.openBtn': 'Elimina account',
+        'del.title': 'Elimina account',
+        'del.warning': 'Questa azione elimina definitivamente il tuo account, tutti i completamenti salvati e le tue posizioni in classifica. Non puo\' essere annullata.',
+        'del.passwordPh': 'Inserisci la tua password per confermare',
+        'del.googleHint': 'Ti verra\' chiesto di confermare l\'accesso con Google prima di eliminare l\'account.',
+        'del.confirmBtn': 'Elimina definitivamente',
+        'del.deleting': 'Eliminazione in corso...',
+        'del.cancelBtn': 'Annulla',
+        'del.needPassword': 'Inserisci la password per confermare.',
+        'del.reauthRequired': 'Sessione scaduta: esci, riaccedi e riprova.',
+        'del.success': 'Account e dati eliminati definitivamente.',
+
         'lang.switchTitle': 'Lingua'
     },
     en: {
@@ -274,6 +286,18 @@ const I18N_DICT = {
         'ach.solved_50.desc': 'Solve 50 puzzles',
         'ach.solved_100.name': '100 puzzles',
         'ach.solved_100.desc': 'Solve 100 puzzles',
+
+        'del.openBtn': 'Delete account',
+        'del.title': 'Delete account',
+        'del.warning': 'This permanently deletes your account, all saved completions, and your leaderboard entries. This action cannot be undone.',
+        'del.passwordPh': 'Enter your password to confirm',
+        'del.googleHint': 'You will be asked to confirm your Google sign-in before deleting your account.',
+        'del.confirmBtn': 'Delete permanently',
+        'del.deleting': 'Deleting...',
+        'del.cancelBtn': 'Cancel',
+        'del.needPassword': 'Please enter your password to confirm.',
+        'del.reauthRequired': 'Session expired: please log out, log back in, and try again.',
+        'del.success': 'Account and data permanently deleted.',
 
         'lang.switchTitle': 'Language'
     }

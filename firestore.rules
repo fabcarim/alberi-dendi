@@ -32,10 +32,20 @@ service cloud.firestore {
     match /leaderboard/{docId} {
       allow read: if true;
 
-      allow create, update: if request.auth != null
+      allow create: if request.auth != null
         && validLeaderboardEntry(docId, request.resource.data);
 
-      allow delete: if false;
+      // In update si puo' aggiornare il nickname, ma il tempo e' immutabile
+      allow update: if request.auth != null
+        && validLeaderboardEntry(docId, request.resource.data)
+        && request.resource.data.timeSeconds == resource.data.timeSeconds
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.size == resource.data.size
+        && request.resource.data.uid == resource.data.uid;
+
+      // Consente all'utente di rimuovere le proprie voci (es. eliminazione account GDPR)
+      allow delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
     }
 
     function validLeaderboardEntry(docId, data) {

@@ -42,9 +42,15 @@ function initAuth() {
 
         if (user) {
             if (!user.isAnonymous) hideLoginOverlay();
-            await syncLocalToFirestore(user.uid);
-            // Completamenti degli altri dispositivi per serie e traguardi (una lettura)
-            if (typeof loadRemoteCompletions === 'function') loadRemoteCompletions(user.uid);
+            // Una lettura della collection completions: poi syncLocalToFirestore
+            // carica solo cio' che manca (evita N letture singole a ogni avvio).
+            if (typeof loadRemoteCompletions === 'function') {
+                await loadRemoteCompletions(user.uid);
+                const existingKeys = typeof getRemoteCompletionKeys === 'function' ? getRemoteCompletionKeys() : null;
+                await syncLocalToFirestore(user.uid, existingKeys);
+            } else {
+                await syncLocalToFirestore(user.uid);
+            }
             if (typeof saveShareReferral === 'function') saveShareReferral(user.uid);
             // Per l'anonimo appena creato non ricarichiamo il livello se si sta gia'
             // giocando (stesso puzzle, niente da recuperare): evita il "salto" del timer.
@@ -136,7 +142,12 @@ function updateAuthUI(user) {
         if (statsBtn) statsBtn.addEventListener('click', showStatsModal);
         document.getElementById('btn-open-auth').addEventListener('click', () => showLoginOverlay());
     } else {
-        authContainer.innerHTML = `<span class="auth-local-mode">${escapeHtml(t('auth.localMode'))}</span>`;
+        authContainer.innerHTML = `
+            <button class="btn secondary btn-small" id="btn-stats" title="${escapeHtml(t('auth.statsTitle'))}">📊</button>
+            <span class="auth-local-mode">${escapeHtml(t('auth.localMode'))}</span>
+        `;
+        const statsBtn = document.getElementById('btn-stats');
+        if (statsBtn) statsBtn.addEventListener('click', showStatsModal);
     }
 }
 
@@ -367,8 +378,9 @@ async function handleGoogleLogin() {
 
         console.error('Errore Google login (popup):', err);
 
-        // Se il popup e' bloccato, fallback a redirect
-        if (err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user') {
+        // Se il popup e' bloccato dal browser, fallback a redirect.
+        // Se invece l'utente ha chiuso il popup volontariamente, non forzare il redirect.
+        if (err.code === 'auth/popup-blocked') {
             try {
                 if (linking) {
                     await currentUser.linkWithRedirect(provider);
@@ -384,11 +396,33 @@ async function handleGoogleLogin() {
     }
 }
 
+function clearLocalAccountData() {
+    try {
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith('alberi_daily_') || k.startsWith('alberi_progress_') || k === 'alberi_achievements_seen' || k === 'alberi_nick_skipped')) {
+                keysToRemove.push(k);
+            }
+        }
+        keysToRemove.forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* ignora */ }
+    if (typeof clearRemoteCompletions === 'function') clearRemoteCompletions();
+}
+
 async function handleLogout() {
     try {
+        // Sincronizza eventuali completamenti locali prima di svuotare la cache del dispositivo
+        if (currentUser && !currentUser.isAnonymous) {
+            const existingKeys = typeof getRemoteCompletionKeys === 'function' ? getRemoteCompletionKeys() : null;
+            await syncLocalToFirestore(currentUser.uid, existingKeys);
+        }
+        // Pulisci i dati locali dell'account uscito per non mescolarli al nuovo utente anonimo/registrato
+        clearLocalAccountData();
+
         await firebaseAuth.signOut();
         currentUser = null;
-        // onAuthStateChanged(null) -> si rientra come anonimo
+        // onAuthStateChanged(null) -> si rientra come anonimo pulito
     } catch (err) {
         console.error('Errore logout:', err);
     }
@@ -457,7 +491,16 @@ async function showStatsModal() {
         }
 
         html += renderAchievementsHtml(summary);
+        if (currentUser && !currentUser.isAnonymous && window.firebaseReady) {
+            html += `
+                <div class="account-danger-zone">
+                    <button type="button" class="btn danger-outline btn-small" id="btn-open-delete-account">${escapeHtml(t('del.openBtn'))}</button>
+                </div>
+            `;
+        }
         statsContent.innerHTML = html;
+        const delBtn = document.getElementById('btn-open-delete-account');
+        if (delBtn) delBtn.addEventListener('click', showDeleteAccountModal);
     } catch (err) {
         console.error('Errore caricamento statistiche:', err);
         statsContent.innerHTML = `<p>${escapeHtml(t('stats.error'))}</p>`;
@@ -467,6 +510,110 @@ async function showStatsModal() {
 function hideStatsModal() {
     const modal = document.getElementById('stats-modal');
     if (modal) modal.classList.remove('show');
+}
+
+function getUserProviders(user) {
+    return (user && Array.isArray(user.providerData))
+        ? user.providerData.map(p => p && p.providerId).filter(Boolean)
+        : [];
+}
+
+function showDeleteAccountModal() {
+    if (!currentUser || currentUser.isAnonymous) return;
+    hideStatsModal();
+    const modal = document.getElementById('delete-account-modal');
+    if (!modal) return;
+    const pwdInput = document.getElementById('delete-account-password');
+    const googleHint = document.getElementById('delete-account-google-hint');
+    const errEl = document.getElementById('delete-account-error');
+    const confirmBtn = document.getElementById('btn-confirm-delete-account');
+
+    const providers = getUserProviders(currentUser);
+    const hasPassword = providers.indexOf('password') !== -1;
+    const hasGoogle = providers.indexOf('google.com') !== -1;
+
+    if (pwdInput) {
+        pwdInput.value = '';
+        pwdInput.style.display = hasPassword ? 'block' : 'none';
+    }
+    if (googleHint) {
+        googleHint.style.display = (!hasPassword && hasGoogle) ? 'block' : 'none';
+    }
+    if (errEl) errEl.textContent = '';
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = t('del.confirmBtn');
+    }
+    modal.classList.add('show');
+    if (hasPassword && pwdInput) pwdInput.focus();
+}
+
+function hideDeleteAccountModal() {
+    const modal = document.getElementById('delete-account-modal');
+    if (modal) modal.classList.remove('show');
+}
+
+async function handleDeleteAccount(e) {
+    e.preventDefault();
+    if (!currentUser || currentUser.isAnonymous || !window.firebaseReady) return;
+
+    const user = currentUser;
+    const providers = getUserProviders(user);
+    const hasPassword = providers.indexOf('password') !== -1;
+    const hasGoogle = providers.indexOf('google.com') !== -1;
+
+    const pwdInput = document.getElementById('delete-account-password');
+    const errEl = document.getElementById('delete-account-error');
+    const confirmBtn = document.getElementById('btn-confirm-delete-account');
+    if (errEl) errEl.textContent = '';
+
+    if (hasPassword) {
+        const pwd = pwdInput ? pwdInput.value : '';
+        if (!pwd) {
+            if (errEl) errEl.textContent = t('del.needPassword');
+            return;
+        }
+    }
+
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = t('del.deleting');
+    }
+
+    try {
+        // 1. Ri-autentica PRIMA di eliminare i dati Firestore (cosi' user.delete()
+        //    non fallisce con auth/requires-recent-login dopo aver gia' cancellato i dati)
+        if (hasPassword) {
+            const cred = firebase.auth.EmailAuthProvider.credential(user.email, pwdInput.value);
+            await user.reauthenticateWithCredential(cred);
+        } else if (hasGoogle) {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            await user.reauthenticateWithPopup(provider);
+        }
+
+        // 2. Elimina dati su Firestore e cache locale
+        if (typeof deleteUserDataFromFirestore === 'function') {
+            await deleteUserDataFromFirestore(user.uid);
+        }
+        clearLocalAccountData();
+
+        // 3. Elimina l'utente Firebase Auth
+        await user.delete();
+        currentUser = null;
+        hideDeleteAccountModal();
+        if (typeof showToast === 'function') showToast(t('del.success'), 4500);
+    } catch (err) {
+        console.error('Errore eliminazione account:', err);
+        if (errEl) {
+            errEl.textContent = (err && err.code === 'auth/requires-recent-login')
+                ? t('del.reauthRequired')
+                : getAuthErrorMessage(err && err.code);
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = t('del.confirmBtn');
+        }
+    }
 }
 
 // Nickname modal: utenti Google al primo accesso (obbligatorio, come prima)

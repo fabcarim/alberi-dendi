@@ -201,3 +201,13 @@ Contesto dati: ~131 iscritti, chi gioca torna molto (in media 3 h e 17 sessioni 
 - Utenti con molti completamenti gia' fatti: alla prima vittoria dopo il deploy ricevono in un solo toast tutti i traguardi gia' raggiunti (e i relativi `achievement_unlocked`).
 - Lettura completa di `users/{uid}/completions` a ogni avvio e apertura statistiche (N letture, con N = completamenti dell'utente). Preesistente e non toccato: `syncLocalToFirestore` fa una lettura per ogni completamento locale a ogni accesso.
 - Il tocco prolungato e' stato provato con eventi touch simulati in Chrome headless, non su un telefono vero (iOS Safari in particolare).
+
+## Hardening & Preparazione Store (07/12/2026)
+
+Revisione completa del codice e chiusura dei prerequisiti GDPR / Google Play Data Safety:
+- **Race condition & timer (`script.js`)**: `loadDailyLevel` ferma subito timer e input prima di cambiare `currentSize`, usa un token progressivo (`_loadToken`) dopo ogni `await`, valida le griglie salvate prima di caricarle; `showCompletedState` ferma il timer; `handleWin` aggiorna subito `#timer-display`; link condivisi `12x12` ora aprono direttamente il 12×12 se sbloccato.
+- **Responsive mobile & 12 colori (`style.css`, `script.js`)**: celle dimensionate dinamicamente con `--grid-size` (zero overflow su 9×9, 10×10 e 12×12 anche su telefoni da 375 px) e palette estesa a 12 colori distinti (`region-0`..`region-11`).
+- **Firestore sync & auth (`auth.js`, `firestore-sync.js`, `streak.js`)**: `loadRemoteCompletions` gira prima di `syncLocalToFirestore` eliminando le N letture singole all'avvio; spunte `✅` cross-device nel selettore misure; `auth/popup-closed-by-user` non forza piu' il redirect Google; `handleLogout` sincronizza e poi pulisce i dati locali dell'account uscito; pulsante `📊` visibile anche offline.
+- **Sicurezza & GDPR (`firestore.rules`, `auth.js`, `firestore-sync.js`, `index.html`, `privacy.html`, `delete-account.html`)**: `timeSeconds` immutabile in `update` su `leaderboard`, `delete` consentito al proprietario; flusso completo di **Eliminazione account in-app** (re-autenticazione Email/Google + cancellazione batch di completions/progress/leaderboard/profilo/Auth); pagina pubblica bilingue `delete-account.html`; email di contatto `fcarimatifood@gmail.com` aggiunta in `privacy.html` e `delete-account.html`.
+- **Service Worker (`sw.js`)**: aggiunti `delete-account.html` e `icons/maskable-512.png` in `CORE`.
+- **Roadmap store**: aggiunta `PLAY_STORE_ROADMAP.md` (piano operativo 3–4 settimane per Google Play via TWA / Bubblewrap).

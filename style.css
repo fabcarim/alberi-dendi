@@ -910,3 +910,76 @@ footer {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* ============================================================
+   Griglia responsive (9x9, 10x10, 12x12) + colori aree 8..11
+   ============================================================ */
+.cell {
+    width: min(45px, calc(520px / var(--grid-size, 8)));
+    height: min(45px, calc(520px / var(--grid-size, 8)));
+    font-size: clamp(1rem, calc(12.5rem / var(--grid-size, 8)), 1.6rem);
+}
+
+.cell.cross::after {
+    font-size: 0.65em;
+}
+
+.region-8 {
+    background-color: #b2ebf2;
+}
+
+.region-9 {
+    background-color: #fff59d;
+}
+
+.region-10 {
+    background-color: #ffccbc;
+}
+
+.region-11 {
+    background-color: #d7ccc8;
+}
+
+@media (max-width: 550px) {
+    body {
+        padding: 0.75rem 0.5rem;
+    }
+
+    .app-container {
+        padding: 1rem 0.65rem;
+    }
+
+    .cell {
+        width: min(40px, calc((100vw - 44px) / var(--grid-size, 8)));
+        height: min(40px, calc((100vw - 44px) / var(--grid-size, 8)));
+        font-size: clamp(0.85rem, calc(10.5rem / var(--grid-size, 8)), 1.45rem);
+    }
+}
+
+/* Eliminazione account (modale statistiche + conferma) */
+.account-danger-zone {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #eee;
+    text-align: center;
+}
+
+.btn.danger {
+    background-color: #c0392b;
+    color: #fff;
+}
+
+.btn.danger:hover {
+    background-color: #a93226;
+}
+
+.btn.danger-outline {
+    background-color: transparent;
+    color: #c0392b;
+    border: 1px solid #e6b0aa;
+}
+
+.btn.danger-outline:hover {
+    background-color: #fdedec;
+    color: #922b21;
+}

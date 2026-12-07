@@ -98,6 +98,27 @@ async function loadRemoteCompletions(uid) {
         console.warn('Completamenti Firestore non disponibili:', err && err.code);
     }
     updateStreakBadge();
+    if (typeof renderSizeSelector === 'function') renderSizeSelector();
+}
+
+function getRemoteCompletionKeys() {
+    return new Set(Object.keys(_remoteCompletions));
+}
+
+function clearRemoteCompletions() {
+    _remoteCompletions = {};
+    _remoteCompletionsUid = null;
+    updateStreakBadge();
+}
+
+function hasCompletion(date, size) {
+    const key = `${date}_${size}`;
+    if (_remoteCompletions[key]) return true;
+    try {
+        return !!localStorage.getItem(`alberi_daily_${key}`);
+    } catch (e) {
+        return false;
+    }
 }
 
 // Il completamento conta per la serie? (puzzle del giorno, giocato quel giorno)

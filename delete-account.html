@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elimina Account / Delete Account - Alberi Daily</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        .doc-container {
+            max-width: 720px;
+            width: 100%;
+            background: white;
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            text-align: left;
+            line-height: 1.6;
+        }
+
+        .doc-container h1 {
+            color: #27ae60;
+            margin-bottom: 0.5rem;
+        }
+
+        .doc-container h2 {
+            color: #2c3e50;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 1.15rem;
+        }
+
+        .doc-container p,
+        .doc-container li {
+            color: #34495e;
+            font-size: 0.95rem;
+        }
+
+        .doc-container ol,
+        .doc-container ul {
+            margin: 0.5rem 0 0.5rem 1.5rem;
+        }
+
+        .doc-container a {
+            color: #27ae60;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .doc-divider {
+            border: none;
+            border-top: 1px solid #eee;
+            margin: 2rem 0;
+        }
+
+        .doc-meta {
+            color: #7f8c8d;
+            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="doc-container">
+        <h1>Eliminazione Account — Alberi Daily</h1>
+        <p class="doc-meta">Aggiornato al 7 dicembre 2026 &middot; <a href="#en">English version below</a></p>
+
+        <h2>1. Come eliminare il tuo account direttamente dall'app (immediato)</h2>
+        <ol>
+            <li>Apri <a href="index.html">Alberi Daily</a> ed effettua l'accesso al tuo account.</li>
+            <li>Tocca l'icona <strong>📊 Statistiche</strong> in alto a destra.</li>
+            <li>Scorri in fondo e premi <strong>Elimina account</strong>.</li>
+            <li>Conferma la tua identita' (password oppure accesso Google) e premi <strong>Elimina definitivamente</strong>.</li>
+        </ol>
+
+        <h2>2. Richiesta via email</h2>
+        <p>Se non riesci ad accedere all'app, scrivi a
+            <a href="mailto:fcarimatifood@gmail.com?subject=Eliminazione%20account%20Alberi%20Daily">fcarimatifood@gmail.com</a>
+            indicando l'indirizzo email associato al tuo account (o il tuo nickname). Provvederemo alla cancellazione
+            entro 30 giorni.</p>
+
+        <h2>3. Dati eliminati</h2>
+        <ul>
+            <li>Credenziali di accesso (Firebase Authentication: email/Google UID).</li>
+            <li>Profilo utente e nickname (<code>users/{uid}</code>).</li>
+            <li>Tutti i completamenti storici e i progressi salvati in corso.</li>
+            <li>Tutte le tue voci nella classifica pubblica (<code>leaderboard</code>).</li>
+            <li>Dati locali memorizzati nel browser (<code>localStorage</code>).</li>
+        </ul>
+        <p>Nessun dato personale viene conservato dopo l'eliminazione. Eventuali eventi statistici aggregati e anonimi
+            gia' raccolti da Google Analytics (solo previo consenso) non sono riconducibili all'utente.</p>
+
+        <hr class="doc-divider" id="en">
+
+        <div lang="en">
+            <h1>Delete Account — Alberi Daily</h1>
+            <p class="doc-meta">Last updated: December 7, 2026</p>
+
+            <h2>1. Delete directly inside the app (instant)</h2>
+            <ol>
+                <li>Open <a href="index.html">Alberi Daily</a> and sign in to your account.</li>
+                <li>Tap the <strong>📊 Statistics</strong> icon in the top bar.</li>
+                <li>Scroll to the bottom and tap <strong>Delete account</strong>.</li>
+                <li>Confirm your identity (password or Google sign-in) and tap <strong>Delete permanently</strong>.</li>
+            </ol>
+
+            <h2>2. Request by email</h2>
+            <p>If you cannot access the app, email
+                <a href="mailto:fcarimatifood@gmail.com?subject=Account%20deletion%20request%20-%20Alberi%20Daily">fcarimatifood@gmail.com</a>
+                with the email address associated with your account (or your nickname). We will delete your account
+                within 30 days.</p>
+
+            <h2>3. Data permanently deleted</h2>
+            <ul>
+                <li>Authentication record (Firebase Auth email / Google UID).</li>
+                <li>User profile and nickname (<code>users/{uid}</code>).</li>
+                <li>All saved puzzle completions and in-progress games.</li>
+                <li>All your public leaderboard entries (<code>leaderboard</code>).</li>
+                <li>Local browser data (<code>localStorage</code>).</li>
+            </ul>
+            <p>No personal data is retained after deletion. Previously aggregated anonymous analytics events
+                (only collected with consent) cannot be linked back to your identity.</p>
+        </div>
+
+        <p style="margin-top: 2rem;">
+            <a href="index.html">&larr; Torna al gioco</a> &nbsp;&middot;&nbsp;
+            <a href="privacy.html">Privacy Policy</a>
+        </p>
+    </div>
+</body>
+
+</html>

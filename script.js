@@ -68,10 +68,9 @@ function readSharedPuzzleParams() {
         if (localDateStr(parseLocalDate(d)) !== d) return null; // es. 2026-02-31
         if (d < getArchiveMinDateStr() || d > localDateStr()) return null;
         let size = VALID_SIZES.indexOf(sParam) !== -1 ? sParam : 5;
-        // 12x12: la generazione blocca la pagina per ~1 minuto o piu' (generatore
-        // invariato): a chi arriva da un link non la apriamo in automatico, atterra
-        // sulla data giusta col 5x5 e il pulsante 12x12 e' a un tap.
-        if (size === 12) size = 5;
+        // 12x12: ora e' istantaneo (tabella precalcolata + Web Worker); aprilo
+        // solo se la data del link ha la sfida della domenica sbloccata.
+        if (size === 12 && !isWeeklyUnlocked(d)) size = 5;
         return { date: d, size: size };
     } catch (e) {
         return null;
@@ -161,8 +160,10 @@ function renderSizeSelector() {
         btn.textContent = `${size}x${size}`;
         btn.dataset.size = size;
 
-        const savedData = localStorage.getItem(`alberi_daily_${todayStr}_${size}`);
-        if (savedData) {
+        const completed = (typeof hasCompletion === 'function')
+            ? hasCompletion(todayStr, size)
+            : !!localStorage.getItem(`alberi_daily_${todayStr}_${size}`);
+        if (completed) {
             btn.classList.add('completed');
             btn.textContent += ' ✅';
         }
@@ -186,7 +187,9 @@ function renderSizeSelector() {
     weeklyBtn.dataset.size = 12;
     weeklyBtn.style.fontWeight = 'bold';
 
-    const savedDataWeekly = localStorage.getItem(`alberi_daily_${todayStr}_12`);
+    const savedDataWeekly = (typeof hasCompletion === 'function')
+        ? hasCompletion(todayStr, 12)
+        : !!localStorage.getItem(`alberi_daily_${todayStr}_12`);
     if (savedDataWeekly) {
         weeklyBtn.classList.add('completed');
         weeklyBtn.innerHTML = '12x12 ✅';
@@ -303,7 +306,22 @@ function getLevel(size, date) {
     return Promise.resolve(window.LevelGenerator.generate(size, seed));
 }
 
+let _loadToken = 0;
+
+function isValidSavedGrid(grid, size) {
+    return Array.isArray(grid) && grid.length === size &&
+        grid.every(row => Array.isArray(row) && row.length === size);
+}
+
 async function loadDailyLevel(size) {
+    const token = ++_loadToken;
+    // Ferma subito timer e input del livello precedente PRIMA di cambiare
+    // currentSize: evita che un tick durante gli await salvi la griglia vecchia
+    // sotto la chiave della nuova taglia.
+    stopTimer();
+    isGameActive = false;
+    cancelLongPress();
+
     currentSize = size;
     const requestedDate = todayStr;
 
@@ -324,14 +342,13 @@ async function loadDailyLevel(size) {
     });
 
     // Check if already completed
-    const completedData = await isLevelCompleted(todayStr, size);
+    const completedData = await isLevelCompleted(requestedDate, size);
+    if (token !== _loadToken) return;
 
     // Il 12x12 fuori tabella puo' richiedere tempo: mostra un messaggio e
     // blocca la griglia vecchia finche' il nuovo puzzle non e' pronto.
-    const slow = size >= 12 && !(window.PRECOMPUTED_12 && window.PRECOMPUTED_12[todayStr]);
+    const slow = size >= 12 && !(window.PRECOMPUTED_12 && window.PRECOMPUTED_12[requestedDate]);
     if (slow) {
-        stopTimer();
-        isGameActive = false;
         boardEl.classList.add('disabled');
         boardEl.style.opacity = '0.4';
         setStatus('status.generating', null, '');
@@ -341,7 +358,7 @@ async function loadDailyLevel(size) {
     const level = await getLevel(size, requestedDate);
 
     // Nel frattempo l'utente ha cambiato misura o data: ignora questo risultato
-    if (currentSize !== size || todayStr !== requestedDate) return;
+    if (token !== _loadToken || currentSize !== size || todayStr !== requestedDate) return;
 
     if (completedData) {
         showCompletedState(completedData, size, level);
@@ -356,36 +373,21 @@ async function loadDailyLevel(size) {
         if (typeof trackEvent === 'function') {
             trackEvent('puzzle_start', {
                 size: size,
-                date: todayStr,
-                is_archive: todayStr !== realtimeStr
+                date: requestedDate,
+                is_archive: requestedDate !== realtimeStr
             });
         }
     } catch (e) { /* silent */ }
 
     // Load progress
     let progressLoaded = false;
-    const progressData = localStorage.getItem(`alberi_progress_${todayStr}_${size}`);
+    const progressData = localStorage.getItem(`alberi_progress_${requestedDate}_${size}`);
     if (progressData) {
         try {
             const p = JSON.parse(progressData);
-            gridState = p.gridState;
-            elapsedTime = p.elapsedTime;
-            for (let r = 0; r < size; r++) {
-                for (let c = 0; c < size; c++) {
-                    updateCellVisual(r, c, gridState[r][c]);
-                }
-            }
-            startTimer(true);
-            progressLoaded = true;
-        } catch (e) { /* ignore */ }
-    }
-
-    if (!progressLoaded && currentUser && window.firebaseReady) {
-        try {
-            const firestoreProgress = await getProgressFromFirestore(currentUser.uid, todayStr, size);
-            if (firestoreProgress) {
-                gridState = firestoreProgress.gridState;
-                elapsedTime = firestoreProgress.elapsedTime;
+            if (p && isValidSavedGrid(p.gridState, size)) {
+                gridState = p.gridState;
+                elapsedTime = Math.max(0, Math.floor(Number(p.elapsedTime) || 0));
                 for (let r = 0; r < size; r++) {
                     for (let c = 0; c < size; c++) {
                         updateCellVisual(r, c, gridState[r][c]);
@@ -399,6 +401,24 @@ async function loadDailyLevel(size) {
 
     if (!progressLoaded) {
         startTimer(false);
+    }
+
+    if (!progressLoaded && currentUser && window.firebaseReady) {
+        try {
+            const firestoreProgress = await getProgressFromFirestore(currentUser.uid, requestedDate, size);
+            // Ignora se nel frattempo l'utente ha cambiato livello o ha gia' iniziato a giocare
+            if (token !== _loadToken || isTimerRunning || undoStack.length > 0) return;
+            if (firestoreProgress && isValidSavedGrid(firestoreProgress.gridState, size)) {
+                gridState = firestoreProgress.gridState;
+                elapsedTime = Math.max(0, Math.floor(Number(firestoreProgress.elapsedTime) || 0));
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        updateCellVisual(r, c, gridState[r][c]);
+                    }
+                }
+                startTimer(true);
+            }
+        } catch (e) { /* ignore */ }
     }
 }
 
@@ -415,6 +435,7 @@ function loadLevel(level) {
     boardEl.style.opacity = '1';
     setStatus(level.treesPerLine > 1 ? 'status.placeMany' : 'status.placeOne', { n: level.treesPerLine });
 
+    boardEl.style.setProperty('--grid-size', level.size);
     boardEl.style.gridTemplateColumns = `repeat(${level.size}, 1fr)`;
 
     for (let r = 0; r < level.size; r++) {
@@ -423,7 +444,7 @@ function loadLevel(level) {
             cell.classList.add('cell');
 
             const regionId = level.regions[r][c];
-            cell.classList.add(`region-${regionId % 8}`);
+            cell.classList.add(`region-${regionId % 12}`);
 
             if (c < level.size - 1 && level.regions[r][c + 1] !== regionId) {
                 cell.classList.add('border-right-thick');
@@ -727,6 +748,7 @@ function handleWin() {
     // Tempo esatto al momento della vittoria (il timer aggiorna ogni secondo)
     if (isTimerRunning) elapsedTime = Math.floor((Date.now() - startTime) / 1000);
     stopTimer();
+    updateTimerDisplay(elapsedTime);
     isGameActive = false;
     cancelLongPress();
     updateUndoButton();
@@ -788,6 +810,7 @@ function handleWin() {
 }
 
 function showCompletedState(data, size, level) {
+    stopTimer();
     loadLevel(level);
 
     isGameActive = false;

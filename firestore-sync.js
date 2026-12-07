@@ -48,6 +48,9 @@ async function saveCompletionToFirestore(uid, date, size, timeSeconds, completed
 // Usato anche quando un anonimo sceglie il nickname dopo aver completato.
 async function saveLeaderboardEntry(uid, date, size, timeSeconds, nickname) {
     if (!window.firebaseReady || !firebaseDb || !uid) return;
+    const secs = Math.floor(Number(timeSeconds));
+    // Allineato a firestore.rules: evita errori permission-denied in console
+    if (!isFinite(secs) || secs < 5 || secs > 86400) return;
     try {
         await firebaseDb
             .collection('leaderboard').doc(`${date}_${size}_${uid}`)
@@ -56,7 +59,7 @@ async function saveLeaderboardEntry(uid, date, size, timeSeconds, nickname) {
                 nickname: sanitizeNickname(nickname),
                 date: date,
                 size: size,
-                timeSeconds: timeSeconds,
+                timeSeconds: secs,
                 completedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
     } catch (err) {
@@ -191,26 +194,30 @@ async function removeProgressFromFirestore(uid, date, size) {
     }
 }
 
-// Sincronizza dati da localStorage a Firestore (al primo login)
-async function syncLocalToFirestore(uid) {
+// Sincronizza dati da localStorage a Firestore (al login/avvio).
+// Se existingKeys (Set di 'date_size' gia' su Firestore) e' fornito, evita N letture singole.
+async function syncLocalToFirestore(uid, existingKeys) {
     if (!window.firebaseReady || !firebaseDb || !uid) return;
 
     let synced = 0;
 
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (!key.startsWith('alberi_daily_')) continue;
+        if (!key || !key.startsWith('alberi_daily_')) continue;
 
         const match = key.match(/^alberi_daily_(\d{4}-\d{2}-\d{2})_(\d+)$/);
         if (!match) continue;
 
         const date = match[1];
-        const size = parseInt(match[2]);
+        const size = parseInt(match[2], 10);
+        const docKey = `${date}_${size}`;
+
+        if (existingKeys && existingKeys.has(docKey)) continue;
 
         try {
             const data = JSON.parse(localStorage.getItem(key));
             if (data && data.timeSeconds !== undefined) {
-                const existing = await getCompletionFromFirestore(uid, date, size);
+                const existing = existingKeys ? null : await getCompletionFromFirestore(uid, date, size);
                 if (!existing) {
                     await saveCompletionToFirestore(uid, date, size, data.timeSeconds, data.completedOn);
                     synced++;
@@ -227,7 +234,13 @@ async function syncLocalToFirestore(uid) {
 // Controlla se un livello e' completato (Firestore o localStorage)
 async function isLevelCompleted(date, size) {
     const localData = localStorage.getItem(`alberi_daily_${date}_${size}`);
-    if (localData) return JSON.parse(localData);
+    if (localData) {
+        try {
+            return JSON.parse(localData);
+        } catch (e) {
+            try { localStorage.removeItem(`alberi_daily_${date}_${size}`); } catch (err) { /* ignora */ }
+        }
+    }
 
     if (currentUser && window.firebaseReady) {
         const firestoreData = await getCompletionFromFirestore(currentUser.uid, date, size);
@@ -397,4 +410,36 @@ function showLeaderboardModal() {
 function hideLeaderboardModal() {
     const modal = document.getElementById('leaderboard-modal');
     if (modal) modal.classList.remove('show');
+}
+
+// ============================================================
+// ELIMINAZIONE DATI UTENTE (GDPR / Google Play Data Safety)
+// ============================================================
+
+async function deleteQueryDocsInBatches(queryRef) {
+    const snap = await queryRef.get();
+    if (snap.empty) return;
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+        const batch = firebaseDb.batch();
+        docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+    }
+}
+
+// Elimina profilo, completamenti, progressi e voci classifica dell'utente.
+async function deleteUserDataFromFirestore(uid) {
+    if (!window.firebaseReady || !firebaseDb || !uid) return;
+    const userRef = firebaseDb.collection('users').doc(uid);
+    await deleteQueryDocsInBatches(userRef.collection('completions'));
+    await deleteQueryDocsInBatches(userRef.collection('progress'));
+    try {
+        await deleteQueryDocsInBatches(
+            firebaseDb.collection('leaderboard').where('uid', '==', uid)
+        );
+    } catch (err) {
+        // Non bloccare la cancellazione dell'account se le vecchie regole negavano delete su leaderboard
+        console.warn('Rimozione voci classifica saltata:', err && err.code);
+    }
+    await userRef.delete();
 }
