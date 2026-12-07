@@ -80,7 +80,7 @@ Output principale: `app-release-bundle.aab`.
   - Privacy Policy URL: `https://TUO-DOMINIO/privacy.html`
   - Account Deletion URL: `https://TUO-DOMINIO/delete-account.html`
   - Dati dichiarati: Email/User ID (autenticazione, funzionalità app), App activity / analytics (opzionale, con consenso).
-  - Contatto sviluppatore: `fcarimatifood@gmail.com`.
+  - Contatto sviluppatore: casella dedicata dell'app (da creare; segnaposto `contact-email` in privacy.html e delete-account.html).
 - **Content Rating (IARC)**: questionario ~3 minuti → PEGI 3 / Everyone.
 - **Avviare i 14 giorni di Closed Testing** inviando il link opt-in ai 12+ tester.
 
