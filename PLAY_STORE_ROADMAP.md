@@ -6,9 +6,9 @@ Guida operativa per pubblicare **Alberi Daily** sullo store più semplice (**Goo
 
 ## Settimana 0 (Oggi — 30 minuti, prerequisiti live)
 
-- [ ] **Firebase Console → Authentication → Sign-in method**: verificare che **Anonimo** sia abilitato (oltre a Email/Password e Google).
-- [ ] **Firebase Console → Firestore → Regole**: incollare e pubblicare le nuove `firestore.rules` (includono: `timeSeconds` immutabile in `update` e `delete` consentito al proprietario per l'eliminazione account).
-- [ ] **Firebase Console → Authentication → Impostazioni → Domini autorizzati**: verificare che `fabcarim.github.io` (e l'eventuale futuro dominio custom) sia presente.
+- [x] *(verificato 07/12)* **Firebase Console → Authentication → Sign-in method**: verificare che **Anonimo** sia abilitato (oltre a Email/Password e Google).
+- [x] *(pubblicate 07/12, Claude Code)* **Firebase Console → Firestore → Regole**: incollare e pubblicare le nuove `firestore.rules` (includono: `timeSeconds` immutabile in `update` e `delete` consentito al proprietario per l'eliminazione account).
+- [x] *(verificato 07/12: c'e')* **Firebase Console → Authentication → Impostazioni → Domini autorizzati**: verificare che `fabcarim.github.io` (e l'eventuale futuro dominio custom) sia presente.
 - [ ] **Test live su telefono reale (Android + iPhone)**:
   - Giocare un 5×5 e un 10×10 / 12×12 (controllare che la griglia non sbordi orizzontalmente).
   - Provare il tocco prolungato (croce ❌), Annulla, vittoria automatica e condivisione link.
